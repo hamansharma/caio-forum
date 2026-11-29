@@ -7,7 +7,9 @@
 //
 // The figures are computed here, in code; Claude only words the findings and the
 // "so what", and a draft citing a number that isn't in the facts is rejected.
-// Needs ANTHROPIC_API_KEY and FIREBASE_ADMIN_* (not for --dry-run).
+// Needs Claude credentials and FIREBASE_ADMIN_* (not for --dry-run). In GitHub
+// Actions, Claude access comes from Workload Identity Federation (see the
+// workflow); locally, an API key or an `ant auth login` profile also works.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

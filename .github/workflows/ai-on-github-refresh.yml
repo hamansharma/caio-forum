@@ -5,8 +5,13 @@
 # /workspace/review-center. Nothing reaches the page's summary until an admin
 # approves it there. Run it by hand from the Actions tab with "Run workflow".
 #
-# Repository secrets used by the summary step (it's skipped without them):
-#   ANTHROPIC_API_KEY, FIREBASE_ADMIN_PROJECT_ID, FIREBASE_ADMIN_CLIENT_EMAIL, FIREBASE_ADMIN_PRIVATE_KEY
+# The summary step (skipped until these are set):
+#   Repository secrets:   FIREBASE_ADMIN_PROJECT_ID, FIREBASE_ADMIN_CLIENT_EMAIL, FIREBASE_ADMIN_PRIVATE_KEY
+#   Repository variables: ANTHROPIC_FEDERATION_RULE_ID, ANTHROPIC_ORGANIZATION_ID,
+#                         ANTHROPIC_WORKSPACE_ID, ANTHROPIC_SERVICE_ACCOUNT_ID
+# Claude is reached through Workload Identity Federation, not an API key: the job
+# exchanges GitHub's short-lived identity token for Claude access, via a rule in
+# the Anthropic Console that only accepts this repository's main branch.
 name: AI on GitHub refresh
 
 on:
@@ -15,7 +20,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: write # commit the refreshed data
+  id-token: write # identity token for Claude (Workload Identity Federation)
 
 concurrency:
   group: ai-on-github-refresh
@@ -53,12 +59,22 @@ jobs:
 
       - name: Draft the leader summary for review
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.FIREBASE_ADMIN_PROJECT_ID }}
           FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.FIREBASE_ADMIN_CLIENT_EMAIL }}
           FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}
+          ANTHROPIC_FEDERATION_RULE_ID: ${{ vars.ANTHROPIC_FEDERATION_RULE_ID }}
+          ANTHROPIC_ORGANIZATION_ID: ${{ vars.ANTHROPIC_ORGANIZATION_ID }}
+          ANTHROPIC_WORKSPACE_ID: ${{ vars.ANTHROPIC_WORKSPACE_ID }}
+          ANTHROPIC_SERVICE_ACCOUNT_ID: ${{ vars.ANTHROPIC_SERVICE_ACCOUNT_ID }}
+          ANTHROPIC_IDENTITY_TOKEN_FILE: ${{ runner.temp }}/anthropic-oidc-token
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$FIREBASE_ADMIN_PRIVATE_KEY" ]; then
-            echo "::warning::Summary secrets aren't set, so no summary was drafted."; exit 0
+          if [ -z "$ANTHROPIC_FEDERATION_RULE_ID" ] || [ -z "$FIREBASE_ADMIN_PRIVATE_KEY" ]; then
+            echo "::warning::Claude federation variables or Firebase secrets aren't set, so no summary was drafted."; exit 0
           fi
+          # An empty variable would still count as set, so drop the optional ones when unused.
+          [ -n "$ANTHROPIC_WORKSPACE_ID" ] || unset ANTHROPIC_WORKSPACE_ID
+          [ -n "$ANTHROPIC_SERVICE_ACCOUNT_ID" ] || unset ANTHROPIC_SERVICE_ACCOUNT_ID
+          # GitHub's identity token for this run (it expires in minutes), for the SDK to exchange.
+          curl -sSf -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.anthropic.com" | jq -r .value > "$ANTHROPIC_IDENTITY_TOKEN_FILE"
           node --import ./scripts/lib/register-extensionless.mjs scripts/data-atlas/ai-on-github/draft-summary.mjs
