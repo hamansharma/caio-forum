@@ -250,6 +250,39 @@ async function listCommunityModeration(user, res) {
   return res.status(200).json({ entries });
 }
 
+// ── Data Atlas summaries ("What this means for AI leaders") ──
+// The monthly refresh saves a draft (scripts/data-atlas/ai-on-github/draft-summary.mjs);
+// an admin edits and approves it here, which publishes it on the dataset page.
+const ATLAS_SUMMARIES = ['ai-on-github'];
+
+async function getAtlasSummary(user, req, res) {
+  requireCertificationAdmin(user);
+  const id = clean(req.query?.dataset, 80);
+  if (!ATLAS_SUMMARIES.includes(id)) return res.status(400).json({ error: 'Unknown dataset.' });
+  const [draft, published] = await Promise.all([
+    adminDb.collection('atlasSummaryDrafts').doc(id).get(),
+    adminDb.collection('atlasSummaries').doc(id).get(),
+  ]);
+  return res.status(200).json({ draft: draft.exists ? draft.data() : null, published: published.exists ? published.get('published') : null });
+}
+
+async function publishAtlasSummary(user, req, res) {
+  requireCertificationAdmin(user);
+  const id = clean(req.body?.dataset, 80);
+  if (!ATLAS_SUMMARIES.includes(id)) return res.status(400).json({ error: 'Unknown dataset.' });
+  const period = clean(req.body?.period, 40);
+  const items = Array.isArray(req.body?.items) ? req.body.items.map(item => ({ finding: clean(item?.finding, 400), action: clean(item?.action, 600) })) : [];
+  if (!period || items.length < 1 || items.length > 6 || items.some(item => !item.finding || !item.action)) {
+    return res.status(400).json({ error: 'Each takeaway needs a finding and a "so what".' });
+  }
+  const approvedAt = new Date().toISOString();
+  await adminDb.collection('atlasSummaries').doc(id).set({ published: { period, items, approvedAt, approvedByUid: user.uid } });
+  await adminDb.collection('atlasSummaryDrafts').doc(id).set({ status: 'approved', approvedAt }, { merge: true });
+  // Rebuild the site so the page's pre-rendered HTML (what crawlers read) includes it.
+  if (process.env.VERCEL_DEPLOY_HOOK_URL) await fetch(process.env.VERCEL_DEPLOY_HOOK_URL, { method: 'POST' }).catch(() => {});
+  return res.status(200).json({ ok: true, published: { period, items, approvedAt } });
+}
+
 async function updateCommunityModeration(user, req, res) {
   requireCertificationAdmin(user);
   const postId = clean(req.body?.postId, 200);
@@ -399,6 +432,8 @@ export default async function handler(req, res) {
     if (req.method === 'PATCH' && action === 'report') return await updateReport(user, req, res);
     if (req.method === 'PATCH' && action === 'project-request') return await updateProjectRequest(user, req, res);
     if (req.method === 'PATCH' && action === 'community-moderation') return await updateCommunityModeration(user, req, res);
+    if (req.method === 'GET' && action === 'atlas-summary') return await getAtlasSummary(user, req, res);
+    if (req.method === 'POST' && action === 'atlas-summary') return await publishAtlasSummary(user, req, res);
     if (req.method === 'PATCH' && action === 'plan') return await updatePlanItem(user, req, res);
     return res.status(405).json({ error: 'Method not allowed.' });
   } catch (error) {

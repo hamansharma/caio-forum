@@ -1,6 +1,14 @@
+import { AI_ON_GITHUB_VERSION } from './aiOnGithubVersion';
+
 // Data sets shown in the Data Atlas (/playground/data-atlas). Each entry has
 // its own page; data files live under public/data-atlas/<id>/<version>/ so a
 // new version gets a new URL and old copies can be cached indefinitely.
+
+// "2026-10" → "October 2026"
+function monthName(month) {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
 
 export const DATASETS = [
   {
@@ -18,6 +26,21 @@ export const DATASETS = [
     ],
     dataUrl: '/data-atlas/us-public-schools/v1',
     highlights: ['Free or reduced-price lunch', 'Students per teacher', 'Enrollment', 'Neighborhood home values', 'Neighborhood income'],
+  },
+  {
+    id: 'ai-on-github',
+    title: 'AI on GitHub',
+    summary: 'How much open-source AI is being built since 2018: growth by area, what lasts, and the languages and licenses behind it, from public GitHub data.',
+    kind: 'Interactive charts',
+    rows: 10,
+    rowsLabel: 'AI areas, counted monthly',
+    period: `January 2018 – ${monthName(AI_ON_GITHUB_VERSION.version)}`,
+    sources: [
+      { name: 'GitHub search API (public repositories)', url: 'https://docs.github.com/en/rest/search/search#search-repositories' },
+    ],
+    // Rebuilt monthly by scripts/data-atlas/ai-on-github, which updates aiOnGithubVersion.js.
+    dataUrl: `/data-atlas/ai-on-github/${AI_ON_GITHUB_VERSION.version}`,
+    highlights: ['Agents', 'RAG', 'LLM apps', 'Survival', 'Languages', 'Licenses'],
   },
 ];
 

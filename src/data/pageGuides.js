@@ -104,6 +104,19 @@ export const PAGE_GUIDES = {
       { q: 'Can I download the data?', a: 'The underlying data is public. The sources are linked on this page, so you can download the originals.' },
     ],
   },
+  'ai-on-github': {
+    title: 'About this dataset',
+    paragraphs: [
+      'AI on GitHub counts the public open-source AI projects created on GitHub each month since January 2018, across ten areas: LLM apps, agents, retrieval (RAG), fine-tuning, inference, evaluation, vector databases, AI coding, multimodal and safety. All machine-learning projects are shown for scale.',
+      'Each area is measured by the topic tag repository owners add, such as llm or ai-agents. Forks and empty repositories are excluded. A project tagged with several topics counts in each area, so areas are never added together.',
+      'The data is refreshed monthly. Past months are fixed, while the share of projects still active is recalculated each time.',
+    ],
+    faqs: [
+      { q: 'Why does the data start in 2018?', a: 'GitHub introduced topic tags in 2017 and they took about a year to catch on. Starting in 2018 gives almost five years of history before ChatGPT launched in November 2022.' },
+      { q: 'Why not count only popular projects?', a: 'Stars build up over time, so a star threshold would make recent months look smaller. The main counts include every non-empty, non-fork project; a 10+ stars view is available for the largest areas, labelled as lagging.' },
+      { q: 'Does this include private or untagged projects?', a: 'No. Only public repositories with the area’s topic tag are counted, so the figures show trends rather than every AI project on GitHub.' },
+    ],
+  },
   timeCapsule: {
     title: 'About the AI Time Capsule',
     paragraphs: [

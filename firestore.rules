@@ -170,6 +170,15 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ── Data Atlas summaries ──────────────────────────────────
+    // The approved "What this means for AI leaders" text on a dataset page.
+    // Drafts (atlasSummaryDrafts) have no match block, so they're server-only;
+    // admins publish through api/certifications.js.
+    match /atlasSummaries/{dataset} {
+      allow read: if true;
+      allow write: if false;
+    }
+
     // ── Private health integration data ───────────────────────
     match /healthConnections/{userId} {
       allow read, write: if false;

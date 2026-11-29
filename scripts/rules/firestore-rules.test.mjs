@@ -117,6 +117,11 @@ test('prediction text is public once its canvas is revealed', async () => {
   await assertSucceeds(getDoc(doc(as(null), 'timeCapsules/2020/sealed/0_0')));
   await assertSucceeds(getDocs(collection(as(null), 'timeCapsules/2020/sealed')));
 });
+test('published Data Atlas summaries are public; drafts are server-only', async () => {
+  await assertSucceeds(getDoc(doc(as(null), 'atlasSummaries/ai-on-github')));
+  await assertFails(setDoc(doc(as('alice'), 'atlasSummaries/ai-on-github'), { published: {} }));
+  await assertFails(getDoc(doc(as('alice'), 'atlasSummaryDrafts/ai-on-github')));
+});
 test('reports and moderation records are server-only', async () => {
   await assertFails(getDoc(doc(as('carol'), 'timeCapsuleReports/2026_0_0_carol')));
   await assertFails(getDoc(doc(as('carol'), 'timeCapsuleModeration/2026_0_0')));

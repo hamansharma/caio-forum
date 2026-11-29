@@ -62,6 +62,20 @@ async function loadPosts() {
 }
 
 const posts = await loadPosts();
+
+// The published "What this means for AI leaders" summary for a Data Atlas page, if any.
+async function loadAtlasSummary(id) {
+  try {
+    const { getApps } = await import('firebase-admin/app');
+    if (!getApps().length) return null; // no credentials (see loadPosts)
+    const { getFirestore } = await import('firebase-admin/firestore');
+    const snapshot = await getFirestore(getApps()[0]).doc(`atlasSummaries/${id}`).get();
+    return snapshot.exists ? snapshot.get('published') || null : null;
+  } catch (error) {
+    console.warn(`prerender: could not load the ${id} summary (${error.message}).`);
+    return null;
+  }
+}
 const forumPosts = posts.filter(post => !post.playground).sort(SORTS.new);
 
 // Static pages from src/data/pageMeta.js; the home page also lists the latest posts.
@@ -82,8 +96,12 @@ for (const category of FORUM_CATEGORIES) {
 
 for (const dataset of DATASETS) {
   const sources = dataset.sources.map(source => `<a href="${esc(source.url)}">${esc(source.name)}</a>`).join(', ');
-  write(dataAtlasPath(dataset.id), { title: `${dataset.title} Map | Data Atlas | CAIO Forum`, description: dataset.summary },
-    `<h1>${esc(dataset.title)}</h1><p>${esc(dataset.summary)}</p><p>Sources: ${sources}.</p>${guideHtml(dataset.id)}`);
+  const summary = await loadAtlasSummary(dataset.id);
+  const summaryHtml = summary ? `<h2>What this means for AI leaders (${esc(summary.period)})</h2><ul>${summary.items.map(item => `<li><strong>${esc(item.finding)}</strong> ${esc(item.action)}</li>`).join('')}</ul>` : '';
+  const kind = dataset.kind === 'Interactive map' ? 'Map' : 'Charts';
+  write(dataAtlasPath(dataset.id), { title: `${dataset.title} ${kind} | Data Atlas | CAIO Forum`, description: dataset.summary },
+    `<h1>${esc(dataset.title)}</h1><p>${esc(dataset.summary)}</p>${summaryHtml}<p>Sources: ${sources}.</p>${guideHtml(dataset.id)}`,
+    summary ? { atlasSummary: summary } : null);
 }
 
 for (const post of posts) {

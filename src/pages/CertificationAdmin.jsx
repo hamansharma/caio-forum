@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, ExternalLink, Hourglass, Lightbulb, MessageSquare, ShieldCheck, X } from 'lucide-react';
+import { BarChart3, Check, ExternalLink, Hourglass, Lightbulb, MessageSquare, ShieldCheck, X } from 'lucide-react';
 import { auth } from '../firebase';
 import { useForum } from '../context/ForumContext';
 import { certificationCategories } from '../data/certificationCategories';
@@ -59,7 +59,7 @@ export default function CertificationAdmin() {
 
   if (authLoading || (user && allowed === null)) return <main className="cert-admin-page"><p>Loading…</p></main>;
   if (!user || !allowed) return <main className="cert-admin-page"><section className="cert-admin-empty"><ShieldCheck size={22} /><h1>Admin workspace</h1><p>{message || 'This area is available only to configured administrators.'}</p></section></main>;
-  return <main className="cert-admin-page"><section className="cert-admin-heading"><span><ShieldCheck size={15} /> Administrator</span><h1>Admin workspace</h1><p>Review catalog contributions, data-quality reports, community content, and member ideas that shape the AI Playground roadmap.</p></section><nav className="cert-admin-tabs" aria-label="Admin sections"><button className={tab === 'catalog' ? 'active' : ''} onClick={() => setTab('catalog')}>Catalog review</button><button className={tab === 'requests' ? 'active' : ''} onClick={() => setTab('requests')}>Project requests <b>{requests.filter(item => item.status === 'New').length}</b></button><button className={tab === 'community' ? 'active' : ''} onClick={() => setTab('community')}>Community moderation <b>{moderationEntries.filter(item => item.status === 'Visible').length}</b></button><button className={tab === 'capsule' ? 'active' : ''} onClick={() => setTab('capsule')}>Time capsule <b>{capsuleEntries.filter(item => item.reports.length).length}</b></button></nav>{message && <p className="cert-admin-message">{message}</p>}{tab === 'catalog' ? <CatalogReview submissions={submissions} reports={reports} onPublish={setPublishing} onSetStatus={setStatus} onSetReportStatus={setReportStatus} /> : tab === 'requests' ? <ProjectRequests requests={requests} onSetStatus={setRequestStatus} /> : tab === 'capsule' ? <CapsuleModeration entries={capsuleEntries} onModerate={moderateCapsule} /> : <CommunityModeration entries={moderationEntries} onModerate={moderate} />}{publishing && <PublishSuggestion item={publishing} onClose={() => setPublishing(null)} onPublished={() => { setSubmissions(current => current.map(entry => entry.id === publishing.id ? { ...entry, status: 'Published' } : entry)); setPublishing(null); setMessage('Suggestion published to the catalog.'); }} />}</main>;
+  return <main className="cert-admin-page"><section className="cert-admin-heading"><span><ShieldCheck size={15} /> Administrator</span><h1>Admin workspace</h1><p>Review catalog contributions, data-quality reports, community content, and member ideas that shape the AI Playground roadmap.</p></section><nav className="cert-admin-tabs" aria-label="Admin sections"><button className={tab === 'catalog' ? 'active' : ''} onClick={() => setTab('catalog')}>Catalog review</button><button className={tab === 'requests' ? 'active' : ''} onClick={() => setTab('requests')}>Project requests <b>{requests.filter(item => item.status === 'New').length}</b></button><button className={tab === 'community' ? 'active' : ''} onClick={() => setTab('community')}>Community moderation <b>{moderationEntries.filter(item => item.status === 'Visible').length}</b></button><button className={tab === 'capsule' ? 'active' : ''} onClick={() => setTab('capsule')}>Time capsule <b>{capsuleEntries.filter(item => item.reports.length).length}</b></button><button className={tab === 'atlas' ? 'active' : ''} onClick={() => setTab('atlas')}>AI on GitHub</button></nav>{message && <p className="cert-admin-message">{message}</p>}{tab === 'catalog' ? <CatalogReview submissions={submissions} reports={reports} onPublish={setPublishing} onSetStatus={setStatus} onSetReportStatus={setReportStatus} /> : tab === 'requests' ? <ProjectRequests requests={requests} onSetStatus={setRequestStatus} /> : tab === 'capsule' ? <CapsuleModeration entries={capsuleEntries} onModerate={moderateCapsule} /> : tab === 'atlas' ? <AtlasSummaryReview /> : <CommunityModeration entries={moderationEntries} onModerate={moderate} />}{publishing && <PublishSuggestion item={publishing} onClose={() => setPublishing(null)} onPublished={() => { setSubmissions(current => current.map(entry => entry.id === publishing.id ? { ...entry, status: 'Published' } : entry)); setPublishing(null); setMessage('Suggestion published to the catalog.'); }} />}</main>;
 }
 
 function CatalogReview({ submissions, reports, onPublish, onSetStatus, onSetReportStatus }) {
@@ -77,6 +77,40 @@ function CommunityModeration({ entries, onModerate }) {
 
 function CapsuleModeration({ entries, onModerate }) {
   return <section className="cert-admin-submissions cert-admin-community"><div className="cert-admin-request-heading"><span><Hourglass size={15} /> AI Time Capsule</span><h2>Predictions ({entries.length})</h2><p>Reported predictions are listed first. Hiding keeps the pixel taken but removes its text; restoring brings the text back.</p></div>{!entries.length ? <p>No predictions yet.</p> : <div className="cert-admin-table-wrap"><table><thead><tr><th>Author</th><th>Prediction</th><th>Reports</th><th>Added</th><th>Status</th><th>Action</th></tr></thead><tbody>{entries.map(item => <tr key={`${item.year}-${item.cell}`}><td>u/{item.author}</td><td><a href={`/playground/time-capsule?year=${item.year}`} target="_blank" rel="noreferrer"><strong>Due {item.year} · {item.topic} · predicted {item.madeIn}</strong><span>{item.text}</span></a></td><td>{item.reports.length ? <span title={item.reports.filter(Boolean).join('\n')}>{item.reports.length}{item.reports.some(Boolean) ? ': ' + item.reports.filter(Boolean).join('; ') : ''}</span> : '—'}</td><td>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</td><td><span className={`cert-admin-content-status ${item.hidden ? 'hidden' : 'visible'}`}>{item.hidden ? 'Hidden' : 'Visible'}</span></td><td>{item.hidden ? <button className="cert-admin-restore" onClick={() => onModerate(item, 'restore')}>Restore</button> : <button className="cert-admin-hide" onClick={() => onModerate(item, 'hide')}>Hide</button>}</td></tr>)}</tbody></table></div>}</section>;
+}
+
+// The monthly AI-drafted "What this means for AI leaders" summary: edit, then publish.
+function AtlasSummaryReview() {
+  const [state, setState] = useState({ loading: true, draft: null, published: null });
+  const [items, setItems] = useState([]);
+  const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    api('/api/certifications?action=atlas-summary&dataset=ai-on-github')
+      .then(result => { setState({ loading: false, ...result }); setItems(result.draft?.draft?.items || []); })
+      .catch(error => { setState({ loading: false, draft: null, published: null }); setMessage(error.message); });
+  }, []);
+  const draft = state.draft?.draft;
+  const update = (i, field, value) => setItems(current => current.map((item, k) => (k === i ? { ...item, [field]: value } : item)));
+  const publish = async () => {
+    setSaving(true); setMessage('');
+    try {
+      const result = await api('/api/certifications?action=atlas-summary', { method: 'POST', body: JSON.stringify({ dataset: 'ai-on-github', period: draft.period, items }) });
+      setState(current => ({ ...current, published: result.published, draft: { ...current.draft, status: 'approved' } }));
+      setMessage('Published. It now shows on the AI on GitHub page.');
+    } catch (error) { setMessage(error.message); } finally { setSaving(false); }
+  };
+  if (state.loading) return <p>Loading…</p>;
+  return <section className="cert-admin-submissions atlas-review"><div className="cert-admin-request-heading"><span><BarChart3 size={15} /> Data Atlas · AI on GitHub</span><h2>What this means for AI leaders</h2><p>Each month the data refresh drafts four takeaways from the new numbers. Check them against the facts, edit anything, then publish. Nothing appears on the page until you do.</p></div>
+    {!draft ? <p>No draft yet. One is created by the monthly refresh.</p> : <>
+      <p className="atlas-review-status">Draft for <strong>{draft.period}</strong> · {state.draft.status === 'approved' ? 'published' : 'waiting for review'} · drafted {new Date(draft.generatedAt).toLocaleDateString()} by {draft.model}</p>
+      {items.map((item, i) => <div className="atlas-review-item" key={i}><label>Finding {i + 1}<textarea rows={2} value={item.finding} onChange={event => update(i, 'finding', event.target.value)} /></label><label>So what<textarea rows={3} value={item.action} onChange={event => update(i, 'action', event.target.value)} /></label></div>)}
+      <details className="atlas-review-facts"><summary>Facts the draft was written from ({draft.facts?.length || 0})</summary><ul>{(draft.facts || []).map(fact => <li key={fact}>{fact}</li>)}</ul></details>
+      <button className="atlas-review-publish" onClick={publish} disabled={saving}>{saving ? 'Publishing…' : state.draft.status === 'approved' ? 'Publish changes' : 'Approve and publish'}</button>
+    </>}
+    {message && <p className="cert-admin-message">{message}</p>}
+    {state.published && <div className="atlas-review-live"><h3>Live on the page now ({state.published.period})</h3><ul>{state.published.items.map(item => <li key={item.finding}><strong>{item.finding}</strong> {item.action}</li>)}</ul></div>}
+  </section>;
 }
 
 function PublishSuggestion({ item, onClose, onPublished }) {

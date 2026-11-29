@@ -1,7 +1,7 @@
 import React from 'react';
 import PageGuide from '../components/PageGuide';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Database, Map } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BarChart3, Database, Map } from 'lucide-react';
 import usePageMeta from '../hooks/usePageMeta';
 import { PAGE_META } from '../data/pageMeta';
 import { DATASETS, dataAtlasPath } from '../data/dataAtlas';
@@ -25,7 +25,7 @@ export default function DataAtlas() {
       <section className="data-atlas-grid" aria-label="Datasets">
         {DATASETS.map(dataset => (
           <article key={dataset.id} className="playground-card data-atlas-card">
-            <div className="playground-icon data-atlas-icon"><Map size={22} /></div>
+            <div className="playground-icon data-atlas-icon">{dataset.kind === 'Interactive map' ? <Map size={22} /> : <BarChart3 size={22} />}</div>
             <div className="playground-card-copy">
               <div className="playground-label">{dataset.kind}</div>
               <h2>{dataset.title}</h2>
@@ -39,7 +39,7 @@ export default function DataAtlas() {
             </div>
             <div className="playground-card-footer">
               <span>No sign-in required</span>
-              <Link to={dataAtlasPath(dataset.id)} className="data-atlas-open">Explore the map <ArrowRight size={16} /></Link>
+              <Link to={dataAtlasPath(dataset.id)} className="data-atlas-open">{dataset.kind === 'Interactive map' ? 'Explore the map' : 'Explore the charts'} <ArrowRight size={16} /></Link>
             </div>
           </article>
         ))}

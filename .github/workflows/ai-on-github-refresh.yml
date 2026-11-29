@@ -1,0 +1,64 @@
+# Monthly refresh of the "AI on GitHub" Data Atlas dataset
+# (/playground/data-atlas/ai-on-github). Pulls the previous month's GitHub
+# counts, rebuilds the data file, commits it (Vercel deploys the push), then
+# drafts the "What this means for AI leaders" summary for review in
+# /workspace/review-center. Nothing reaches the page's summary until an admin
+# approves it there. Run it by hand from the Actions tab with "Run workflow".
+#
+# Repository secrets used by the summary step (it's skipped without them):
+#   ANTHROPIC_API_KEY, FIREBASE_ADMIN_PROJECT_ID, FIREBASE_ADMIN_CLIENT_EMAIL, FIREBASE_ADMIN_PRIVATE_KEY
+name: AI on GitHub refresh
+
+on:
+  schedule:
+    - cron: '0 9 2 * *' # 09:00 UTC on the 2nd of each month
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-on-github-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Pull GitHub counts (about 20 minutes; GitHub allows 30 searches a minute)
+        run: node scripts/data-atlas/ai-on-github/pull.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the data file
+        run: node scripts/data-atlas/ai-on-github/build.mjs --complete
+
+      - name: Commit the new data (Vercel deploys the push)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          git add scripts/data-atlas/ai-on-github/cache.json public/data-atlas/ai-on-github src/data/aiOnGithubVersion.js
+          if git diff --cached --quiet; then echo "No changes."; exit 0; fi
+          VERSION=$(grep -o '"version": "[0-9-]*"' src/data/aiOnGithubVersion.js | cut -d'"' -f4)
+          git commit -m "AI on GitHub: data through $VERSION"
+          git push
+
+      - name: Draft the leader summary for review
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.FIREBASE_ADMIN_PROJECT_ID }}
+          FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.FIREBASE_ADMIN_CLIENT_EMAIL }}
+          FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ] || [ -z "$FIREBASE_ADMIN_PRIVATE_KEY" ]; then
+            echo "::warning::Summary secrets aren't set, so no summary was drafted."; exit 0
+          fi
+          node --import ./scripts/lib/register-extensionless.mjs scripts/data-atlas/ai-on-github/draft-summary.mjs
