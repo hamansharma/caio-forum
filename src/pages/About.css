@@ -1,0 +1,48 @@
+.about-page { max-width: 820px; margin: 0 auto; padding: 28px 16px 48px; }
+.about-header { display: flex; gap: 18px; align-items: center; margin-bottom: 20px; }
+.about-avatar {
+  width: 76px; height: 76px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--accent-soft); color: var(--accent-text); border: 2px solid var(--accent); font-size: 26px; font-weight: 700;
+}
+.about-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent-text); }
+.about-header h1 { font-size: 28px; font-weight: 700; line-height: 1.2; margin: 2px 0; }
+.about-title { font-size: 15px; color: var(--text-secondary); margin-bottom: 6px; }
+.about-linkedin { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--accent-text); text-decoration: none; }
+.about-linkedin:hover { text-decoration: underline; }
+
+.about-bio p { font-size: 15px; color: var(--text-secondary); line-height: 1.7; margin-bottom: 10px; }
+.about-highlights { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 14px 0 26px; }
+.about-highlights li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--text-primary); line-height: 1.5; padding: 10px 12px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); }
+.about-highlights svg { color: var(--accent-text); flex-shrink: 0; margin-top: 3px; }
+
+.about-page h2 { font-size: 18px; font-weight: 600; margin-bottom: 10px; }
+.about-offers { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 10px; margin-bottom: 28px; }
+.about-offer { padding: 16px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.about-offer svg { color: var(--accent-text); }
+.about-offer h3 { font-size: 15px; font-weight: 600; margin: 8px 0 4px; }
+.about-offer p { font-size: 13px; color: var(--text-secondary); line-height: 1.6; }
+
+.about-contact { padding: 20px; background: var(--bg-card); border: 1px solid var(--accent); border-radius: var(--radius-lg); }
+.about-sub { font-size: 14px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 14px; }
+.about-form { display: flex; flex-direction: column; gap: 12px; }
+.about-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 600px) { .about-form-row { grid-template-columns: 1fr; } }
+.about-form label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.about-optional { font-weight: 400; color: var(--text-muted); }
+.about-form input, .about-form select, .about-form textarea {
+  width: 100%; font: inherit; font-size: 14px; font-weight: 400; color: var(--text-primary);
+  background: var(--bg-input); border: 1px solid var(--border); border-radius: var(--radius); padding: 9px 12px; outline: none;
+}
+.about-form textarea { resize: vertical; line-height: 1.5; }
+.about-form input:focus, .about-form select:focus, .about-form textarea:focus { border-color: var(--accent); }
+.about-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.about-error { font-size: 13px; color: #f87171; }
+.about-form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.about-form-foot span { font-size: 12px; color: var(--text-muted); }
+.about-send { display: inline-flex; align-items: center; gap: 8px; background: var(--accent); color: white; padding: 10px 18px; border-radius: var(--radius); font-size: 14px; font-weight: 600; font-family: var(--font); }
+.about-send:hover:not(:disabled) { background: var(--accent-hover); }
+.about-send:disabled { opacity: 0.6; }
+.about-sent { display: flex; gap: 10px; align-items: flex-start; padding: 14px; border-radius: var(--radius); background: var(--accent-soft); }
+.about-sent svg { color: #4ade80; flex-shrink: 0; margin-top: 2px; }
+.about-sent div { display: flex; flex-direction: column; gap: 3px; font-size: 14px; }
+.about-sent span { color: var(--text-secondary); font-size: 13px; }

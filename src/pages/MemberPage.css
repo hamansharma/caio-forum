@@ -18,3 +18,6 @@
 .member-list a:hover { border-color: var(--accent); }
 .member-list strong { font-size: 14px; font-weight: 600; color: var(--text-primary); line-height: 1.4; overflow-wrap: anywhere; }
 .member-list span { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+.member-owner { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+.member-owner a { color: var(--accent-text); font-weight: 600; text-decoration: none; }
+.member-owner a:hover { text-decoration: underline; }

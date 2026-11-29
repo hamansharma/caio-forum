@@ -122,6 +122,11 @@ test('published Data Atlas summaries are public; drafts are server-only', async 
   await assertFails(setDoc(doc(as('alice'), 'atlasSummaries/ai-on-github'), { published: {} }));
   await assertFails(getDoc(doc(as('alice'), 'atlasSummaryDrafts/ai-on-github')));
 });
+test('contact messages and their rate limits are server-only', async () => {
+  await assertFails(getDoc(doc(as('alice'), 'contactMessages/m1')));
+  await assertFails(setDoc(doc(as(null), 'contactMessages/m1'), { name: 'x', message: 'spam' }));
+  await assertFails(getDoc(doc(as(null), 'contactRateLimits/abc_2026-11-29')));
+});
 test('reports and moderation records are server-only', async () => {
   await assertFails(getDoc(doc(as('carol'), 'timeCapsuleReports/2026_0_0_carol')));
   await assertFails(getDoc(doc(as('carol'), 'timeCapsuleModeration/2026_0_0')));

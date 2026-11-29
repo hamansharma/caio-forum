@@ -96,3 +96,19 @@ export function memberStructuredData({ name, posts, comments, firstActive }) {
     },
   };
 }
+
+// The site owner as a schema.org Person (About page, and the site's founder).
+export function ownerPerson(owner) {
+  return { '@type': 'Person', '@id': `${publicOrigin}/about#owner`, name: owner.name, jobTitle: owner.jobTitle, url: `${publicOrigin}/about`, sameAs: [owner.linkedIn] };
+}
+
+export function aboutStructuredData(owner) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'AboutPage',
+    url: `${publicOrigin}/about`,
+    name: `About ${owner.name}`,
+    mainEntity: ownerPerson(owner),
+    about: { '@id': `${publicOrigin}/#organization` },
+  };
+}

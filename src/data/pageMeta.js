@@ -67,6 +67,13 @@ export const PAGE_META = {
     heading: 'AI Time Capsule',
     intro: 'Community predictions about AI, one canvas per year from 2027 to 2040. Each pixel is one prediction, reviewed by AI on the New Year after its year ends.',
   },
+  about: {
+    path: '/about',
+    title: 'About Haman Sharma | CAIO Forum',
+    description: 'Haman Sharma, Solution Architect with 20+ years in financial services, runs CAIO Forum. Get in touch for pro-bono advice, advisory, board roles or speaking.',
+    heading: 'About CAIO Forum',
+    intro: 'CAIO Forum is run by Haman Sharma, a Solution Architect who started it while completing the Chief AI Officer program at the University of Chicago Booth School of Business.',
+  },
   privacy: {
     path: '/privacy',
     title: 'Privacy Policy | CAIO Forum',

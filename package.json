@@ -23,6 +23,7 @@
     "firebase-admin": "^13.10.0",
     "google-auth-library": "^10.9.1",
     "lucide-react": "^1.8.0",
+    "nodemailer": "^7.0.13",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "react-markdown": "^10.1.0",
@@ -45,7 +46,7 @@
     "indexnow:submit": "node --import ./scripts/lib/register-extensionless.mjs scripts/indexnow-submit.mjs",
     "data:school-neighborhoods": "node scripts/data-atlas/build-school-neighborhoods.mjs",
     "check:api": "node scripts/check-api-functions.cjs",
-    "test:scripts": "node --import ./scripts/lib/register-extensionless.mjs --test scripts/lib/relatedPosts.test.mjs scripts/lib/chatContext.test.mjs scripts/lib/timeCapsule.test.mjs scripts/lib/pageHtml.test.mjs scripts/lib/sitemaps.test.mjs scripts/lib/aiOnGithub.test.mjs",
+    "test:scripts": "node --import ./scripts/lib/register-extensionless.mjs --test scripts/lib/relatedPosts.test.mjs scripts/lib/chatContext.test.mjs scripts/lib/timeCapsule.test.mjs scripts/lib/pageHtml.test.mjs scripts/lib/sitemaps.test.mjs scripts/lib/aiOnGithub.test.mjs scripts/lib/contactEmail.test.mjs",
     "test:rules": "npx --yes firebase-tools@15.34.0 emulators:exec --only firestore --project demo-caio-forum \"node --test scripts/rules/firestore-rules.test.mjs\"",
     "eject": "react-scripts eject"
   },

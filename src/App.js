@@ -32,6 +32,7 @@ const DataAtlas = lazy(() => import('./pages/DataAtlas'));
 const SchoolAtlas = lazy(() => import('./pages/SchoolAtlas'));
 const TimeCapsule = lazy(() => import('./pages/TimeCapsule'));
 const MemberPage = lazy(() => import('./pages/MemberPage'));
+const About = lazy(() => import('./pages/About'));
 const AiOnGithub = lazy(() => import('./pages/AiOnGithub'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./pages/TermsOfService'));
@@ -82,6 +83,7 @@ export default function App() {
           <Route path="/playground/time-capsule" element={<TimeCapsule />} />
           <Route path="/certifications" element={<Certifications />} />
           <Route path="/workspace/review-center" element={<CertificationAdmin />} />
+          <Route path="/about" element={<About />} />
           <Route path="/privacy" element={<PrivacyPolicy />} />
           <Route path="/terms" element={<TermsOfService />} />
           <Route path="*" element={<NotFound />} />

@@ -21,6 +21,8 @@ import { postPath } from '../src/utils/postUrl.js';
 import { SORTS, excerpt } from '../src/utils/postDisplay.js';
 import { esc, guideHtml, hasPageSlots, postPage, postPreview, renderPage } from './lib/pageHtml.js';
 import { pageEntries, urlsetXml } from './lib/sitemaps.js';
+import { SITE_OWNER } from '../src/data/siteOwner.js';
+import { aboutStructuredData } from '../src/utils/structuredData.js';
 
 const BUILD = new URL('../build/', import.meta.url).pathname;
 const template = readFileSync(join(BUILD, 'index.html'), 'utf8');
@@ -84,7 +86,11 @@ for (const [key, meta] of Object.entries(PAGE_META)) {
   // The home page also ships previews of every forum post, so its list draws
   // immediately, and still shows if Firestore can't be reached (as for crawlers).
   const data = meta.path === '/' ? { posts: forumPosts.map(postPreview) } : null;
-  write(meta.path, meta, `<h1>${esc(meta.heading)}</h1><p>${esc(meta.intro)}</p>${list}${guideHtml(key)}`, data);
+  // The About page also carries the owner's bio, highlights and what they offer.
+  const about = key === 'about'
+    ? `<h2>${esc(SITE_OWNER.name)}, ${esc(SITE_OWNER.jobTitle)}</h2>${SITE_OWNER.bio.map(p => `<p>${esc(p)}</p>`).join('')}<ul>${SITE_OWNER.highlights.map(h => `<li>${esc(h)}</li>`).join('')}</ul><h2>Work with me</h2><ul>${SITE_OWNER.offers.map(o => `<li><strong>${esc(o.title)}</strong>: ${esc(o.text)}</li>`).join('')}</ul><p><a href="${esc(SITE_OWNER.linkedIn)}">LinkedIn</a></p>`
+    : '';
+  write(meta.path, key === 'about' ? { ...meta, jsonLd: aboutStructuredData(SITE_OWNER) } : meta, `<h1>${esc(meta.heading)}</h1><p>${esc(meta.intro)}</p>${about}${list}${guideHtml(key)}`, data);
 }
 
 for (const category of FORUM_CATEGORIES) {

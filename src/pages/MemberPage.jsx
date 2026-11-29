@@ -8,6 +8,7 @@ import { memberPath } from '../utils/postUrl';
 import { plural } from '../utils/postDisplay';
 import { pageData } from '../utils/pageData';
 import { memberStructuredData } from '../utils/structuredData';
+import { isSiteOwner } from '../data/siteOwner';
 import './MemberPage.css';
 
 const formatDate = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -52,6 +53,7 @@ export default function MemberPage() {
             {plural(view.posts.length, 'post')} · {plural(view.comments.length, 'comment')}
             {view.firstActive ? ` · active since ${formatDate(view.firstActive)}` : ''}
           </p>
+          {isSiteOwner(name) && <p className="member-owner">Runs CAIO Forum · <Link to="/about">About &amp; work with me →</Link></p>}
         </div>
       </header>
 

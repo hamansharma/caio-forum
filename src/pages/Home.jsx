@@ -8,6 +8,7 @@ import usePageMeta from '../hooks/usePageMeta';
 import { PAGE_META } from '../data/pageMeta';
 import { FORUM_CATEGORIES, categoryPath } from '../data/forumCategories';
 import { SORTS, visibleComments } from '../utils/postDisplay';
+import { SITE_OWNER } from '../data/siteOwner';
 import './Home.css';
 
 // Latest posts first by default; the choice is kept in the URL (?sort=hot).
@@ -69,6 +70,7 @@ export default function Home() {
         <div className="sidebar-card">
           <h2>About CAIO Forum</h2>
           <p>A discussion space for Chief AI Officer topics. Do not post copyright material without proper consent.</p>
+          <p className="sidebar-owner">Run by <Link to="/about">{SITE_OWNER.name}</Link> · <Link to="/about#about-contact-title">Work with me →</Link></p>
           <div className="sidebar-stats">
             <div><strong>{loading ? '—' : forumPosts.length}</strong><span>Posts</span></div>
             <div><strong>{loading ? '—' : forumPosts.reduce((total, post) => total + visibleComments(post).length, 0)}</strong><span>Comments</span></div>

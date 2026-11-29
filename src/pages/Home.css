@@ -70,3 +70,6 @@
 /* After the base .home-sidebar rule, so it actually hides the sidebar on small screens
    (it used to sit below all the posts and jump down as they loaded). */
 @media (max-width: 768px) { .home { grid-template-columns: 1fr; } .home-sidebar { display: none; } }
+.sidebar-owner { font-size: 13px; color: var(--text-secondary); margin: -6px 0 14px !important; }
+.sidebar-owner a { color: var(--accent-text); text-decoration: none; font-weight: 600; }
+.sidebar-owner a:hover { text-decoration: underline; }
