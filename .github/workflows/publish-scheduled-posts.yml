@@ -1,7 +1,9 @@
 # Publishes scheduled posts whose time has come (scripts/publish-scheduled-posts.mjs).
 # Members schedule posts on /create; they wait in Firestore's scheduledPosts,
 # visible only to their author, until this moves them into posts.
-# GitHub runs scheduled workflows roughly on time, sometimes a few minutes late.
+# GitHub runs scheduled workflows roughly on time, sometimes late, and skips some
+# at busy times (the top of the hour and quarter hours), so this runs at 7, 22,
+# 37 and 52 minutes past each hour.
 #
 # Uses the repository secrets FIREBASE_ADMIN_PROJECT_ID, FIREBASE_ADMIN_CLIENT_EMAIL
 # and FIREBASE_ADMIN_PRIVATE_KEY.
@@ -9,7 +11,7 @@ name: Publish scheduled posts
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
 
 permissions:
