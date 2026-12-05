@@ -9,7 +9,8 @@
 .scheduled-post-toggle strong { font-size: 14px; color: var(--text-primary); overflow-wrap: anywhere; }
 .scheduled-post-toggle span { font-size: 12px; color: var(--text-muted); }
 .scheduled-post-toggle:hover strong { color: var(--accent-text); }
-.scheduled-post-cancel { flex-shrink: 0; padding: 6px 12px; font-size: 13px; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius); }
+.scheduled-post-edit, .scheduled-post-cancel { flex-shrink: 0; padding: 6px 12px; font-size: 13px; color: var(--text-secondary); border: 1px solid var(--border); border-radius: var(--radius); }
+.scheduled-post-edit:hover { color: var(--accent-text); border-color: var(--accent); }
 .scheduled-post-cancel:hover { color: #f87171; border-color: #f8717180; }
 .scheduled-post-preview { padding: 4px 14px 14px; border-top: 1px solid var(--border); font-size: 15px; line-height: 1.65; color: var(--text-primary); overflow-wrap: anywhere; }
 .scheduled-posts > p { margin-top: 8px; font-size: 12px; color: var(--text-muted); }

@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useForum } from '../context/ForumContext';
 import MarkdownEditor from '../components/MarkdownEditor';
-import ScheduledPosts, { whenText } from '../components/ScheduledPosts';
+import { ScheduledPostList, useScheduledPosts, whenText } from '../components/ScheduledPosts';
+import TagPicker from '../components/TagPicker';
 import CharCount from '../components/CharCount';
 import { validatePostTitle, validatePostBody, sanitizeText, LIMITS } from '../utils/validate';
 import { playgroundPostTypes, playgroundTools } from '../data/playgroundCommunity';
@@ -14,11 +15,9 @@ const pad = n => String(n).padStart(2, '0');
 // A Date as the local "YYYY-MM-DDTHH:MM" a datetime-local input uses.
 const localInputValue = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
-const CATEGORIES = ['concepts', 'discussion', 'strategy', 'ethics', 'links'];
-
 export default function CreatePost() {
   usePageMeta('Create a Discussion | CAIO Forum', 'Create a discussion for the CAIO Forum community.', { canonicalPath: '/create', noIndex: true });
-  const { user, addPost, schedulePost } = useForum();
+  const { user, addPost, schedulePost, cancelScheduledPost } = useForum();
   const navigate = useNavigate();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -32,6 +31,24 @@ export default function CreatePost() {
   const [scheduling, setScheduling] = useState(false);
   const [publishAt, setPublishAt] = useState('');
   const [scheduledNote, setScheduledNote] = useState('');
+  // ?edit=<id>: editing a scheduled post. Saving replaces it; the original stays
+  // scheduled until then.
+  const editId = params.get('edit');
+  const scheduledItems = useScheduledPosts();
+  const editingItem = editId ? scheduledItems?.find(item => item.id === editId) : null;
+  const filledFor = useRef(null);
+  useEffect(() => {
+    if (!editingItem || filledFor.current === editingItem.id) return;
+    filledFor.current = editingItem.id;
+    setForm({ title: editingItem.title, body: editingItem.body, category: editingItem.category || 'discussion' });
+    if (editingItem.playgroundType) setPlaygroundType(editingItem.playgroundType);
+    setScheduling(true);
+    setPublishAt(localInputValue(editingItem.publishAt.toDate()));
+    setErrors({});
+  }, [editingItem]);
+  // An old or stale edit link (the post was published or cancelled): treat as new.
+  const editGone = Boolean(editId) && scheduledItems !== null && !editingItem && filledFor.current === null;
+  const replacingId = editingItem ? editingItem.id : null;
 
   if (!user) return (
     <div className="create-gate">
@@ -78,17 +95,24 @@ export default function CreatePost() {
     try {
       if (scheduling) {
         const when = new Date(publishAt);
-        await schedulePost(post, when);
+        await schedulePost(post, when, replacingId);
         setForm(f => ({ ...f, title: '', body: '' }));
         setPublishAt('');
         setScheduling(false);
-        setScheduledNote(`Scheduled for ${whenText(when)}.`);
+        setScheduledNote(`${replacingId ? 'Changes saved. ' : ''}Scheduled for ${whenText(when)}.`);
+        filledFor.current = null;
+        if (editId) navigate('/create', { replace: true });
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
+      // Publishing a scheduled post now: take it off the schedule first, so it
+      // can't also be published later (this fails if it already went out).
+      if (replacingId) await cancelScheduledPost(replacingId);
       navigate(await addPost(post));
     } catch (err) {
-      setErrors({ submit: err.code === 'email-not-verified' ? err.message : scheduling ? 'Failed to schedule the post. Please try again.' : 'Failed to create post. Please try again.' });
+      setErrors({ submit: err.code === 'email-not-verified' ? err.message
+        : replacingId ? 'Couldn’t save your changes. The post may already have been published or cancelled; check your profile.'
+        : scheduling ? 'Failed to schedule the post. Please try again.' : 'Failed to create post. Please try again.' });
     } finally {
       setSubmitting(false);
     }
@@ -99,15 +123,14 @@ export default function CreatePost() {
 
   return (
     <div className="create-page">
-      <h1>{isPlaygroundDiscussion ? 'Start a Playground Discussion' : 'Create a Discussion'}</h1>
+      <h1>{editId ? 'Edit Scheduled Post' : isPlaygroundDiscussion ? 'Start a Playground Discussion' : 'Create a Discussion'}</h1>
+      {editGone && <div className="submit-error" role="alert">This scheduled post isn’t on your schedule anymore: it was published or cancelled. Anything you save here is a new post.</div>}
       {scheduledNote && <div className="schedule-success" role="status">{scheduledNote} You’ll find it under “Your scheduled posts” below.</div>}
       <form className="create-form" onSubmit={handleSubmit}>
 
         <div className="form-group">
           <label>{isPlaygroundDiscussion ? 'What are you contributing?' : 'Category'}</label>
-          <div className="cat-pills">
-            {isPlaygroundDiscussion ? playgroundPostTypes.map(item => <button type="button" key={item.key} className={`cat-pill ${playgroundType === item.key ? 'active' : ''}`} onClick={() => setPlaygroundType(item.key)}>{item.shortLabel}</button>) : CATEGORIES.map(cat => <button type="button" key={cat} className={`cat-pill tag-${cat} ${form.category === cat ? 'active' : ''}`} onClick={() => set('category', cat)}>{cat}</button>)}
-          </div>
+          <TagPicker playground={isPlaygroundDiscussion} value={isPlaygroundDiscussion ? playgroundType : form.category} onChange={value => (isPlaygroundDiscussion ? setPlaygroundType(value) : set('category', value))} />
           {isPlaygroundDiscussion && <p className="create-playground-context">Posting to <strong>{playgroundTools[playgroundTool].label}</strong> · {playgroundPostTypes.find(item => item.key === playgroundType).prompt}</p>}
         </div>
 
@@ -166,14 +189,23 @@ export default function CreatePost() {
 
         <div className="form-actions">
           <button type="button" className="btn-cancel"
-            onClick={() => navigate(isPlaygroundDiscussion ? '/playground/community' : '/')}>Cancel</button>
+            onClick={() => {
+              if (!editId) { navigate(isPlaygroundDiscussion ? '/playground/community' : '/'); return; }
+              // Leave the scheduled post as it was and clear the form.
+              filledFor.current = null;
+              setForm({ title: '', body: '', category: 'discussion' });
+              setScheduling(false); setPublishAt(''); setErrors({});
+              navigate('/create', { replace: true });
+            }}>Cancel</button>
           <button type="submit" className="btn-post"
             disabled={submitting || isOver}>
-            {scheduling ? (submitting ? 'Scheduling…' : 'Schedule Post') : (submitting ? 'Posting…' : 'Post Discussion')}
+            {scheduling
+              ? (submitting ? 'Saving…' : editId ? 'Save Changes' : 'Schedule Post')
+              : (submitting ? 'Posting…' : editId ? 'Post Now' : 'Post Discussion')}
           </button>
         </div>
       </form>
-      <ScheduledPosts />
+      <ScheduledPostList items={scheduledItems} />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import {
   collection, doc, addDoc, updateDoc, onSnapshot,
   query, orderBy, serverTimestamp, increment, getDoc, setDoc,
   getDocs, deleteDoc, runTransaction, where, limit, arrayUnion,
-  getDocFromServer, getDocsFromServer, Timestamp,
+  getDocFromServer, getDocsFromServer, Timestamp, writeBatch,
 } from 'firebase/firestore';
 
 import {
@@ -324,16 +324,24 @@ export function ForumProvider({ children }) {
 
   // A post to publish later: kept in scheduledPosts (only its author can see it)
   // until scripts/publish-scheduled-posts.mjs moves it into posts, every 15 minutes.
-  const schedulePost = async (postData, publishAt) => {
+  // `replacing` is the ID of a scheduled post being edited: the new version and
+  // the old one's removal are one write, so it fails as a whole (for example if
+  // the old one was published meanwhile) and the post is never lost or doubled.
+  const schedulePost = async (postData, publishAt, replacing = null) => {
     requireVerifiedEmail();
-    await addDoc(collection(db, 'scheduledPosts'), {
+    const scheduled = {
       ...postData,
       author: user?.username || 'anonymous',
       authorUid: user.uid,
       authorFullName: user?.fullName || '',
       publishAt: Timestamp.fromDate(publishAt),
       scheduledAt: serverTimestamp(),
-    });
+    };
+    if (!replacing) { await addDoc(collection(db, 'scheduledPosts'), scheduled); return; }
+    const batch = writeBatch(db);
+    batch.set(doc(collection(db, 'scheduledPosts')), scheduled);
+    batch.delete(doc(db, 'scheduledPosts', replacing));
+    await batch.commit();
   };
 
   // The signed-in member's scheduled posts, soonest first.
@@ -392,12 +400,16 @@ export function ForumProvider({ children }) {
     }
   };
 
-  const editPost = async (postId, newTitle, newBody) => {
+  // `tag` is the category, or the type for Playground posts (see TagPicker).
+  const editPost = async (postId, newTitle, newBody, tag) => {
     const postSnap = await getDoc(doc(db, 'posts', postId));
-    if (postSnap.data().authorUid !== user?.uid) throw new Error('Not authorized.');
+    const current = postSnap.data();
+    if (current.authorUid !== user?.uid) throw new Error('Not authorized.');
+    const tagField = current.playground ? 'playgroundType' : 'category';
     await updateDoc(doc(db, 'posts', postId), {
       title: newTitle,
       body: newBody,
+      ...(tag && tag !== current[tagField] ? { [tagField]: tag } : {}),
       editedAt: new Date().toISOString(),
     });
   };

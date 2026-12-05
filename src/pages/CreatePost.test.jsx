@@ -4,7 +4,8 @@ import CreatePost from './CreatePost';
 
 jest.mock('../components/MarkdownEditor', () => ({ value, onChange }) => <textarea aria-label="Body" value={value} onChange={e => onChange(e.target.value)} />);
 // Jest here can't resolve react-router 7's package exports; the form only needs these two hooks.
-jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn(), useLocation: () => ({ search: '' }) }), { virtual: true });
+const mockRouter = { search: '', navigate: jest.fn() };
+jest.mock('react-router-dom', () => ({ useNavigate: () => mockRouter.navigate, useLocation: () => ({ search: mockRouter.search }) }), { virtual: true });
 jest.mock('../components/MarkdownRenderer', () => ({ content }) => <div data-testid="preview">{content}</div>);
 jest.mock('../hooks/usePageMeta', () => () => {});
 const forum = {};
@@ -13,13 +14,19 @@ jest.mock('../context/ForumContext', () => ({ useForum: () => forum }));
 const pad = n => String(n).padStart(2, '0');
 const local = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
+const queuedAt = new Date(Date.now() + 3 * 86400000);
+queuedAt.setSeconds(0, 0);
+const queued = { id: 's1', title: 'Queued post', body: 'The **full** text.', category: 'strategy', publishAt: { toDate: () => new Date(queuedAt) } };
+
 beforeEach(() => {
+  mockRouter.search = '';
+  mockRouter.navigate = jest.fn();
   Object.assign(forum, {
     user: { uid: 'u1', username: 'alice', emailVerified: true },
     addPost: jest.fn(async () => '/post/x'),
     schedulePost: jest.fn(async () => {}),
     cancelScheduledPost: jest.fn(async () => {}),
-    watchScheduledPosts: onChange => { onChange([{ id: 's1', title: 'Queued post', body: 'The **full** text.', category: 'strategy', publishAt: { toDate: () => new Date('2027-01-05T15:00:00Z') } }]); return () => {}; },
+    watchScheduledPosts: onChange => { onChange([queued]); return () => {}; },
   });
   window.scrollTo = jest.fn();
 });
@@ -72,4 +79,44 @@ test('posting now still posts immediately', async () => {
   fireEvent.click(screen.getByText('Post Discussion'));
   await waitFor(() => expect(forum.addPost).toHaveBeenCalledTimes(1));
   expect(forum.schedulePost).not.toHaveBeenCalled();
+});
+
+test('Edit opens the scheduled post in the form, and saving replaces it', async () => {
+  mockRouter.search = '?edit=s1';
+  render(<CreatePost />);
+  expect(screen.getByText('Edit Scheduled Post')).toBeTruthy();
+  expect(screen.getByPlaceholderText("What's your discussion about?").value).toBe('Queued post');
+  expect(screen.getByLabelText('Body').value).toBe('The **full** text.');
+  expect(screen.getByRole('button', { name: 'strategy' }).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'ethics' }));
+  fireEvent.change(screen.getByLabelText('Body'), { target: { value: 'Revised text for the board.' } });
+  fireEvent.click(screen.getByText('Save Changes'));
+  await screen.findByRole('status');
+  const [post, date, replacing] = forum.schedulePost.mock.calls[0];
+  expect(post).toMatchObject({ title: 'Queued post', body: 'Revised text for the board.', category: 'ethics' });
+  expect(date.getTime()).toBe(queuedAt.getTime());
+  expect(replacing).toBe('s1');
+  expect(forum.addPost).not.toHaveBeenCalled();
+});
+
+test('a scheduled post can be published right away from the edit form', async () => {
+  mockRouter.search = '?edit=s1';
+  render(<CreatePost />);
+  fireEvent.click(screen.getByText('Post now'));
+  fireEvent.click(screen.getByText('Post Now'));
+  await waitFor(() => expect(forum.addPost).toHaveBeenCalledTimes(1));
+  expect(forum.cancelScheduledPost).toHaveBeenCalledWith('s1');
+  expect(forum.cancelScheduledPost.mock.invocationCallOrder[0]).toBeLessThan(forum.addPost.mock.invocationCallOrder[0]);
+});
+
+test('Edit in the list opens the edit form', () => {
+  render(<CreatePost />);
+  fireEvent.click(screen.getByText('Edit', { selector: '.scheduled-post-edit' }));
+  expect(mockRouter.navigate).toHaveBeenCalledWith('/create?edit=s1');
+});
+
+test('a stale edit link says so and saves as a new post', async () => {
+  mockRouter.search = '?edit=gone';
+  render(<CreatePost />);
+  expect(screen.getByRole('alert').textContent).toMatch(/published or cancelled/);
 });

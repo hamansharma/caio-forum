@@ -162,3 +162,24 @@ test('only the author can see, list or cancel a scheduled post, and nobody can e
   await assertFails(deleteDoc(doc(as('alice'), 'scheduledPosts/s1')));
   await assertSucceeds(deleteDoc(doc(as('carol'), 'scheduledPosts/s1')));
 });
+
+// ── Editing a post's tag ──
+test('an author can change their post\'s category or Playground type when editing', async () => {
+  await assertSucceeds(updateDoc(doc(as('alice'), 'posts/p1'), { title: 'Post', body: 'Edited', category: 'ethics', editedAt: '2026-12-05T00:00:00.000Z' }));
+  await env.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), 'posts/pg'), { title: 'Idea', body: 'Body', category: 'discussion', playground: true, playgroundType: 'question', author: 'alice', authorUid: 'alice', votes: 1, comments: [] }));
+  await assertSucceeds(updateDoc(doc(as('alice'), 'posts/pg'), { playgroundType: 'learning', editedAt: '2026-12-05T00:00:00.000Z' }));
+});
+test('tags must be valid, and only the author can change them', async () => {
+  await assertFails(updateDoc(doc(as('alice'), 'posts/p1'), { category: 'not-a-category', editedAt: '2026-12-05T00:00:00.000Z' }));
+  await assertFails(updateDoc(doc(as('alice'), 'posts/p1'), { playgroundType: 'nonsense', editedAt: '2026-12-05T00:00:00.000Z' }));
+  await assertFails(updateDoc(doc(as('bob'), 'posts/p1'), { category: 'ethics', editedAt: '2026-12-05T00:00:00.000Z' }));
+  await assertFails(updateDoc(doc(as('alice'), 'posts/p1'), { category: 'ethics', votes: 50 }));
+});
+test('editing a scheduled post replaces it in one write, and fails once it is gone', async () => {
+  const { writeBatch } = await import('firebase/firestore');
+  await env.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), 'scheduledPosts/old'), scheduled('carol')));
+  const db = as('carol');
+  const swap = () => { const batch = writeBatch(db); batch.set(doc(collection(db, 'scheduledPosts')), { ...scheduled('carol'), category: 'ethics' }); batch.delete(doc(db, 'scheduledPosts/old')); return batch.commit(); };
+  await assertSucceeds(swap());
+  await assertFails(swap()); // the old one is gone (e.g. already published): nothing is written
+});

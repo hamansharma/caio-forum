@@ -1,13 +1,18 @@
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useForum } from '../context/ForumContext';
 import MarkdownRenderer from './MarkdownRenderer';
 import './ScheduledPosts.css';
 
 // The signed-in member's scheduled posts (only they can see them), shown on the
-// Create page and on their private profile. Each opens a preview and can be
-// cancelled; scripts/publish-scheduled-posts.mjs publishes them when due.
+// Create page and on their private profile. Each opens a preview, can be edited
+// (on the Create page, see editScheduledPath) or cancelled; scripts/publish-scheduled-posts.mjs publishes them when due.
 
 export const whenText = date => date.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+
+// Editing reopens the Create page with the post filled in (and, for a Playground
+// post, its Playground context).
+export const editScheduledPath = item => `/create?${new URLSearchParams({ edit: item.id, ...(item.playground ? { space: 'playground', tool: item.playgroundTool || 'general', type: item.playgroundType || 'question' } : {}) })}`;
 
 export function useScheduledPosts() {
   const { watchScheduledPosts } = useForum();
@@ -18,6 +23,7 @@ export function useScheduledPosts() {
 
 export function ScheduledPostList({ items, heading = 'Your scheduled posts', headingLevel = 'h2', className = '' }) {
   const { cancelScheduledPost } = useForum();
+  const navigate = useNavigate();
   const [openId, setOpenId] = useState(null);
   if (!items?.length) return null;
   const Heading = headingLevel;
@@ -35,6 +41,7 @@ export function ScheduledPostList({ items, heading = 'Your scheduled posts', hea
                 <strong>{item.title}</strong>
                 <span>{whenText(item.publishAt.toDate())} · {item.playground ? 'Playground' : item.category} · {openId === item.id ? 'Hide preview' : 'Preview'}</span>
               </button>
+              <button type="button" className="scheduled-post-edit" onClick={() => navigate(editScheduledPath(item))}>Edit</button>
               <button type="button" className="scheduled-post-cancel" onClick={() => cancel(item)}>Cancel</button>
             </div>
             {openId === item.id && <div className="scheduled-post-preview"><MarkdownRenderer content={item.body} /></div>}

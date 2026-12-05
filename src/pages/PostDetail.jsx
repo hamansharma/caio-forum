@@ -18,6 +18,7 @@ import { pageData } from '../utils/pageData';
 import MemberLink from '../components/MemberLink';
 import { postPath } from '../utils/postUrl';
 import { postMetaTitle, postMetaDescription } from '../utils/postDisplay';
+import TagPicker from '../components/TagPicker';
 
 const SORT_OPTS = [
   { key: 'newest', label: 'Newest', icon: Clock },
@@ -53,6 +54,7 @@ export default function PostDetail() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editTitle, setEditTitle] = useState('');
   const [editBody, setEditBody] = useState('');
+  const [editTag, setEditTag] = useState('');
   const [commentError, setCommentError] = useState('');
   // Set when the post couldn't be loaded (not the same as "doesn't exist").
   const [loadFailedKey, setLoadFailedKey] = useState(null);
@@ -114,13 +116,14 @@ export default function PostDetail() {
   const handleEdit = () => {
     setEditTitle(post.title);
     setEditBody(post.body);
+    setEditTag(post.playground ? post.playgroundType : post.category);
     setEditing(true);
   };
 
   const handleSaveEdit = async (e) => {
     e.preventDefault();
     if (!editTitle.trim() || !editBody.trim()) return;
-    await editPost(post.id, editTitle.trim(), editBody.trim());
+    await editPost(post.id, editTitle.trim(), editBody.trim(), editTag);
     setEditing(false);
   };
 
@@ -165,6 +168,7 @@ export default function PostDetail() {
 
           {editing ? (
             <form className="edit-post-form" onSubmit={handleSaveEdit}>
+              <TagPicker playground={post.playground} value={editTag} onChange={setEditTag} />
               <input
                 className="edit-title-input"
                 value={editTitle}

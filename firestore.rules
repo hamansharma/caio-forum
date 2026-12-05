@@ -80,9 +80,12 @@ service cloud.firestore {
           && newComment.author is string;
     }
 
+    // An author's edit: title, body and tag (category, or type for Playground posts).
     function onlyPostContentChanged() {
       let affected = request.resource.data.diff(resource.data).affectedKeys();
-      return affected.hasOnly(['title', 'body', 'editedAt']);
+      return affected.hasOnly(['title', 'body', 'editedAt', 'category', 'playgroundType'])
+          && request.resource.data.category in ['concepts','discussion','strategy','ethics','links']
+          && (!('playgroundType' in affected) || request.resource.data.playgroundType in ['suggestion','question','learning']);
     }
 
     function onlyDeleteFieldsChanged() {
