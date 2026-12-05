@@ -5,6 +5,7 @@ import CreatePost from './CreatePost';
 jest.mock('../components/MarkdownEditor', () => ({ value, onChange }) => <textarea aria-label="Body" value={value} onChange={e => onChange(e.target.value)} />);
 // Jest here can't resolve react-router 7's package exports; the form only needs these two hooks.
 jest.mock('react-router-dom', () => ({ useNavigate: () => jest.fn(), useLocation: () => ({ search: '' }) }), { virtual: true });
+jest.mock('../components/MarkdownRenderer', () => ({ content }) => <div data-testid="preview">{content}</div>);
 jest.mock('../hooks/usePageMeta', () => () => {});
 const forum = {};
 jest.mock('../context/ForumContext', () => ({ useForum: () => forum }));
@@ -18,7 +19,7 @@ beforeEach(() => {
     addPost: jest.fn(async () => '/post/x'),
     schedulePost: jest.fn(async () => {}),
     cancelScheduledPost: jest.fn(async () => {}),
-    watchScheduledPosts: onChange => { onChange([{ id: 's1', title: 'Queued post', category: 'strategy', publishAt: { toDate: () => new Date('2027-01-05T15:00:00Z') } }]); return () => {}; },
+    watchScheduledPosts: onChange => { onChange([{ id: 's1', title: 'Queued post', body: 'The **full** text.', category: 'strategy', publishAt: { toDate: () => new Date('2027-01-05T15:00:00Z') } }]); return () => {}; },
   });
   window.scrollTo = jest.fn();
 });
@@ -59,8 +60,9 @@ test('lists scheduled posts with a cancel button', async () => {
   window.confirm = jest.fn(() => true);
   render(<CreatePost />);
   expect(screen.getByText('Your scheduled posts')).toBeTruthy();
-  expect(screen.getByText('Queued post')).toBeTruthy();
-  fireEvent.click(screen.getByText('Cancel', { selector: '.scheduled-posts button' }));
+  fireEvent.click(screen.getByText('Queued post'));
+  expect(screen.getByTestId('preview').textContent).toBe('The **full** text.');
+  fireEvent.click(screen.getByText('Cancel', { selector: '.scheduled-post-cancel' }));
   await waitFor(() => expect(forum.cancelScheduledPost).toHaveBeenCalledWith('s1'));
 });
 

@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useForum } from '../context/ForumContext';
 import MarkdownEditor from '../components/MarkdownEditor';
+import ScheduledPosts, { whenText } from '../components/ScheduledPosts';
 import CharCount from '../components/CharCount';
 import { validatePostTitle, validatePostBody, sanitizeText, LIMITS } from '../utils/validate';
 import { playgroundPostTypes, playgroundTools } from '../data/playgroundCommunity';
@@ -12,36 +13,12 @@ const MIN_LEAD_MINUTES = 15;
 const pad = n => String(n).padStart(2, '0');
 // A Date as the local "YYYY-MM-DDTHH:MM" a datetime-local input uses.
 const localInputValue = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-const whenText = date => date.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-
-function ScheduledPosts({ watchScheduledPosts, cancelScheduledPost }) {
-  const [items, setItems] = useState([]);
-  useEffect(() => watchScheduledPosts(setItems), [watchScheduledPosts]);
-  if (!items.length) return null;
-  const cancel = item => {
-    if (window.confirm(`Cancel "${item.title}"? It won't be published, and this can't be undone.`)) cancelScheduledPost(item.id).catch(() => window.alert('Couldn’t cancel it. Please try again.'));
-  };
-  return (
-    <section className="scheduled-posts" aria-labelledby="scheduled-posts-title">
-      <h2 id="scheduled-posts-title">Your scheduled posts</h2>
-      <ul>
-        {items.map(item => (
-          <li key={item.id}>
-            <div><strong>{item.title}</strong><span>{whenText(item.publishAt.toDate())} · {item.playground ? 'Playground' : item.category}</span></div>
-            <button type="button" onClick={() => cancel(item)}>Cancel</button>
-          </li>
-        ))}
-      </ul>
-      <p>Posts go live within about 15 minutes of their time. Only you can see them until then.</p>
-    </section>
-  );
-}
 
 const CATEGORIES = ['concepts', 'discussion', 'strategy', 'ethics', 'links'];
 
 export default function CreatePost() {
   usePageMeta('Create a Discussion | CAIO Forum', 'Create a discussion for the CAIO Forum community.', { canonicalPath: '/create', noIndex: true });
-  const { user, addPost, schedulePost, watchScheduledPosts, cancelScheduledPost } = useForum();
+  const { user, addPost, schedulePost } = useForum();
   const navigate = useNavigate();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -196,7 +173,7 @@ export default function CreatePost() {
           </button>
         </div>
       </form>
-      <ScheduledPosts watchScheduledPosts={watchScheduledPosts} cancelScheduledPost={cancelScheduledPost} />
+      <ScheduledPosts />
     </div>
   );
 }

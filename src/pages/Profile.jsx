@@ -6,6 +6,7 @@ import { generateUsername } from '../utils/usernameGenerator';
 import { memberPath, postPath } from '../utils/postUrl';
 import { SORTS, excerpt, plural, toMillis, visibleComments } from '../utils/postDisplay';
 import InlineConfirm from '../components/InlineConfirm';
+import { ScheduledPostList, useScheduledPosts } from '../components/ScheduledPosts';
 import useMyPredictions from '../hooks/useMyPredictions';
 import { COLORS, PREDICTION_PAGE, predictionPath, predictionSentence } from '../data/timeCapsule';
 import usePageMeta from '../hooks/usePageMeta';
@@ -15,6 +16,7 @@ import './Profile.css';
 export default function Profile() {
   usePageMeta('Your Profile | CAIO Forum', 'Manage your CAIO Forum account.', { canonicalPath: '/profile', noIndex: true });
   const { user, updateAlias, updatePassword, deleteAccount } = useForum();
+  const scheduled = useScheduledPosts();
   const { posts } = usePosts();
   const navigate = useNavigate();
 
@@ -127,6 +129,7 @@ export default function Profile() {
             <button type="button" className={`profile-stat ${section === 'posts' ? 'active' : ''}`} onClick={() => { setSection('posts'); setError(''); }}>
               <strong>{userPosts.length}</strong>
               <span>Posts</span>
+              {scheduled?.length > 0 && <em className="profile-stat-extra">+{scheduled.length} scheduled</em>}
             </button>
             <button type="button" className={`profile-stat ${section === 'comments' ? 'active' : ''}`} onClick={() => { setSection('comments'); setError(''); }}>
               <strong>{userComments}</strong>
@@ -166,7 +169,9 @@ export default function Profile() {
           {section === 'posts' && (
             <div className="profile-section">
               <h2>Your Posts</h2>
-              <p className="section-desc">{plural(userPosts.length, 'post')}, newest first.</p>
+              <p className="section-desc">{plural(userPosts.length, 'post')}, newest first{scheduled?.length ? `, and ${scheduled.length} scheduled` : ''}.</p>
+              <ScheduledPostList items={scheduled} heading="Scheduled (only you can see these)" headingLevel="h3" className="compact" />
+              {scheduled?.length > 0 && <h3 className="profile-subheading">Published</h3>}
               {userPosts.length ? (
                 <ul className="profile-activity">
                   {userPosts.map(p => (
