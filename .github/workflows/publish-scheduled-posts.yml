@@ -1,0 +1,37 @@
+# Publishes scheduled posts whose time has come (scripts/publish-scheduled-posts.mjs).
+# Members schedule posts on /create; they wait in Firestore's scheduledPosts,
+# visible only to their author, until this moves them into posts.
+# GitHub runs scheduled workflows roughly on time, sometimes a few minutes late.
+#
+# Uses the repository secrets FIREBASE_ADMIN_PROJECT_ID, FIREBASE_ADMIN_CLIENT_EMAIL
+# and FIREBASE_ADMIN_PRIVATE_KEY.
+name: Publish scheduled posts
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-scheduled-posts
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --import ./scripts/lib/register-extensionless.mjs scripts/publish-scheduled-posts.mjs
+        env:
+          FIREBASE_ADMIN_PROJECT_ID: ${{ secrets.FIREBASE_ADMIN_PROJECT_ID }}
+          FIREBASE_ADMIN_CLIENT_EMAIL: ${{ secrets.FIREBASE_ADMIN_CLIENT_EMAIL }}
+          FIREBASE_ADMIN_PRIVATE_KEY: ${{ secrets.FIREBASE_ADMIN_PRIVATE_KEY }}

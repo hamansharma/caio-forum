@@ -3,6 +3,7 @@ import { AI_ON_GITHUB_VERSION } from './aiOnGithubVersion';
 // Data sets shown in the Data Atlas (/playground/data-atlas). Each entry has
 // its own page; data files live under public/data-atlas/<id>/<version>/ so a
 // new version gets a new URL and old copies can be cached indefinitely.
+// `newUntil` (YYYY-MM-DD) shows a "New" badge on a recently added dataset.
 
 // "2026-10" → "October 2026"
 function monthName(month) {
@@ -41,6 +42,7 @@ export const DATASETS = [
     // Rebuilt monthly by scripts/data-atlas/ai-on-github, which updates aiOnGithubVersion.js.
     dataUrl: `/data-atlas/ai-on-github/${AI_ON_GITHUB_VERSION.version}`,
     highlights: ['Agents', 'RAG', 'LLM apps', 'Survival', 'Languages', 'Licenses'],
+    newUntil: '2027-02-01', // launched November 2026: a "New" badge until then
   },
 ];
 

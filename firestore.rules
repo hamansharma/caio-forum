@@ -141,6 +141,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ── Scheduled posts ──────────────────────────────────────
+    // A post waiting for its publish time. Only its author can see or cancel
+    // it; scripts/publish-scheduled-posts.mjs (a GitHub Action, every 15 min)
+    // moves it into posts when publishAt passes. No edits: cancel and redo.
+    match /scheduledPosts/{postId} {
+      allow read, delete: if isSignedIn() && resource.data.authorUid == request.auth.uid;
+      allow create: if isVerified() && isValidPost()
+          && request.resource.data.publishAt is timestamp
+          && request.resource.data.publishAt > request.time
+          && request.resource.data.publishAt < request.time + duration.value(366, 'd');
+      allow update: if false;
+    }
+
     // ── AI Time Capsule ──────────────────────────────────────
     // One canvas per due year. Public to read; every change goes through
     // api/time-capsule.js, which enforces one prediction per pixel, three new

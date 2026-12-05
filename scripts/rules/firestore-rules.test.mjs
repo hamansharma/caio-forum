@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, test } from 'node:test';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { arrayUnion, collection, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { Timestamp, arrayUnion, collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 
 let env;
 const existingComment = { id: 'c1', postId: 'p1', parentId: null, author: 'bob', authorUid: 'bob', body: 'First!', votes: 1, createdAt: '2026-10-01T00:00:00.000Z' };
@@ -136,4 +136,29 @@ test('reports and moderation records are server-only', async () => {
 test('chat usage counts are server-only', async () => {
   await assertFails(getDoc(doc(as('alice'), 'chatUsage/alice')));
   await assertFails(setDoc(doc(as('alice'), 'chatUsage/alice'), { day: '2026-10-18', dayCount: 0 }));
+});
+
+// ── Scheduled posts ──
+const inHours = hours => Timestamp.fromMillis(Date.now() + hours * 3600000);
+const scheduled = (uid, publishAt = inHours(24)) => ({ ...newPost(uid), publishAt });
+test('a verified member can schedule their own post for the coming year', () =>
+  assertSucceeds(setDoc(doc(as('carol'), 'scheduledPosts/s1'), scheduled('carol'))));
+test('scheduled posts must be valid, in the future, within a year and the caller\'s own', async () => {
+  await assertFails(setDoc(doc(as('carol'), 'scheduledPosts/s1'), scheduled('carol', inHours(-1))));
+  await assertFails(setDoc(doc(as('carol'), 'scheduledPosts/s1'), scheduled('carol', inHours(24 * 400))));
+  await assertFails(setDoc(doc(as('carol'), 'scheduledPosts/s1'), { ...newPost('carol'), publishAt: '2027-01-01' }));
+  await assertFails(setDoc(doc(as('carol'), 'scheduledPosts/s1'), scheduled('alice')));
+  await assertFails(setDoc(doc(unverified('carol'), 'scheduledPosts/s1'), scheduled('carol')));
+  await assertFails(setDoc(doc(as('carol'), 'scheduledPosts/s1'), { ...scheduled('carol'), title: '' }));
+});
+test('only the author can see, list or cancel a scheduled post, and nobody can edit it', async () => {
+  await env.withSecurityRulesDisabled(context => setDoc(doc(context.firestore(), 'scheduledPosts/s1'), scheduled('carol')));
+  await assertSucceeds(getDoc(doc(as('carol'), 'scheduledPosts/s1')));
+  await assertSucceeds(getDocs(query(collection(as('carol'), 'scheduledPosts'), where('authorUid', '==', 'carol'))));
+  await assertFails(getDoc(doc(as('alice'), 'scheduledPosts/s1')));
+  await assertFails(getDoc(doc(as(null), 'scheduledPosts/s1')));
+  await assertFails(getDocs(collection(as('alice'), 'scheduledPosts')));
+  await assertFails(updateDoc(doc(as('carol'), 'scheduledPosts/s1'), { publishAt: inHours(1) }));
+  await assertFails(deleteDoc(doc(as('alice'), 'scheduledPosts/s1')));
+  await assertSucceeds(deleteDoc(doc(as('carol'), 'scheduledPosts/s1')));
 });

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useForum } from '../context/ForumContext';
 import MarkdownEditor from '../components/MarkdownEditor';
@@ -8,11 +8,40 @@ import { playgroundPostTypes, playgroundTools } from '../data/playgroundCommunit
 import usePageMeta from '../hooks/usePageMeta';
 import './CreatePost.css';
 
+const MIN_LEAD_MINUTES = 15;
+const pad = n => String(n).padStart(2, '0');
+// A Date as the local "YYYY-MM-DDTHH:MM" a datetime-local input uses.
+const localInputValue = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+const whenText = date => date.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+
+function ScheduledPosts({ watchScheduledPosts, cancelScheduledPost }) {
+  const [items, setItems] = useState([]);
+  useEffect(() => watchScheduledPosts(setItems), [watchScheduledPosts]);
+  if (!items.length) return null;
+  const cancel = item => {
+    if (window.confirm(`Cancel "${item.title}"? It won't be published, and this can't be undone.`)) cancelScheduledPost(item.id).catch(() => window.alert('Couldn’t cancel it. Please try again.'));
+  };
+  return (
+    <section className="scheduled-posts" aria-labelledby="scheduled-posts-title">
+      <h2 id="scheduled-posts-title">Your scheduled posts</h2>
+      <ul>
+        {items.map(item => (
+          <li key={item.id}>
+            <div><strong>{item.title}</strong><span>{whenText(item.publishAt.toDate())} · {item.playground ? 'Playground' : item.category}</span></div>
+            <button type="button" onClick={() => cancel(item)}>Cancel</button>
+          </li>
+        ))}
+      </ul>
+      <p>Posts go live within about 15 minutes of their time. Only you can see them until then.</p>
+    </section>
+  );
+}
+
 const CATEGORIES = ['concepts', 'discussion', 'strategy', 'ethics', 'links'];
 
 export default function CreatePost() {
   usePageMeta('Create a Discussion | CAIO Forum', 'Create a discussion for the CAIO Forum community.', { canonicalPath: '/create', noIndex: true });
-  const { user, addPost } = useForum();
+  const { user, addPost, schedulePost, watchScheduledPosts, cancelScheduledPost } = useForum();
   const navigate = useNavigate();
   const location = useLocation();
   const params = new URLSearchParams(location.search);
@@ -23,6 +52,9 @@ export default function CreatePost() {
   const [playgroundType, setPlaygroundType] = useState(initialPlaygroundType);
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
+  const [publishAt, setPublishAt] = useState('');
+  const [scheduledNote, setScheduledNote] = useState('');
 
   if (!user) return (
     <div className="create-gate">
@@ -43,6 +75,12 @@ export default function CreatePost() {
     const bodyErr = validatePostBody(form.body);
     if (titleErr) errs.title = titleErr;
     if (bodyErr) errs.body = bodyErr;
+    if (scheduling) {
+      const when = new Date(publishAt);
+      if (!publishAt || Number.isNaN(when.getTime())) errs.publishAt = 'Choose a date and time.';
+      else if (when < new Date(Date.now() + MIN_LEAD_MINUTES * 60000)) errs.publishAt = `Choose a time at least ${MIN_LEAD_MINUTES} minutes from now.`;
+      else if (when > new Date(Date.now() + 365 * 86400000)) errs.publishAt = 'Choose a time within the next year.';
+    }
     return errs;
   };
 
@@ -51,18 +89,29 @@ export default function CreatePost() {
     const errs = validate();
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
     setSubmitting(true);
+    setScheduledNote('');
+    const post = {
+      ...form,
+      playground: isPlaygroundDiscussion,
+      playgroundTool: isPlaygroundDiscussion ? playgroundTool : null,
+      playgroundType: isPlaygroundDiscussion ? playgroundType : null,
+      title: sanitizeText(form.title),
+      body: sanitizeText(form.body),
+    };
     try {
-      const path = await addPost({
-        ...form,
-        playground: isPlaygroundDiscussion,
-        playgroundTool: isPlaygroundDiscussion ? playgroundTool : null,
-        playgroundType: isPlaygroundDiscussion ? playgroundType : null,
-        title: sanitizeText(form.title),
-        body: sanitizeText(form.body),
-      });
-      navigate(path);
+      if (scheduling) {
+        const when = new Date(publishAt);
+        await schedulePost(post, when);
+        setForm(f => ({ ...f, title: '', body: '' }));
+        setPublishAt('');
+        setScheduling(false);
+        setScheduledNote(`Scheduled for ${whenText(when)}.`);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      navigate(await addPost(post));
     } catch (err) {
-      setErrors({ submit: err.code === 'email-not-verified' ? err.message : 'Failed to create post. Please try again.' });
+      setErrors({ submit: err.code === 'email-not-verified' ? err.message : scheduling ? 'Failed to schedule the post. Please try again.' : 'Failed to create post. Please try again.' });
     } finally {
       setSubmitting(false);
     }
@@ -74,6 +123,7 @@ export default function CreatePost() {
   return (
     <div className="create-page">
       <h1>{isPlaygroundDiscussion ? 'Start a Playground Discussion' : 'Create a Discussion'}</h1>
+      {scheduledNote && <div className="schedule-success" role="status">{scheduledNote} You’ll find it under “Your scheduled posts” below.</div>}
       <form className="create-form" onSubmit={handleSubmit}>
 
         <div className="form-group">
@@ -113,6 +163,28 @@ export default function CreatePost() {
           {errors.body && <span className="field-error">{errors.body}</span>}
         </div>
 
+        <div className="form-group">
+          <label>When</label>
+          <div className="cat-pills">
+            <button type="button" className={`cat-pill when-pill ${!scheduling ? 'active' : ''}`} onClick={() => setScheduling(false)}>Post now</button>
+            <button type="button" className={`cat-pill when-pill ${scheduling ? 'active' : ''}`} onClick={() => setScheduling(true)}>Schedule for later</button>
+          </div>
+          {scheduling && (
+            <div className="schedule-picker">
+              <input
+                type="datetime-local"
+                aria-label="Publish date and time"
+                value={publishAt}
+                min={localInputValue(new Date(Date.now() + MIN_LEAD_MINUTES * 60000))}
+                onChange={e => { setPublishAt(e.target.value); if (errors.publishAt) setErrors(x => ({ ...x, publishAt: null })); }}
+                className={errors.publishAt ? 'input-error' : ''}
+              />
+              <span>Your time ({Intl.DateTimeFormat().resolvedOptions().timeZone}). It goes live within about 15 minutes of this time.</span>
+              {errors.publishAt && <span className="field-error">{errors.publishAt}</span>}
+            </div>
+          )}
+        </div>
+
         {errors.submit && <div className="submit-error">{errors.submit}</div>}
 
         <div className="form-actions">
@@ -120,10 +192,11 @@ export default function CreatePost() {
             onClick={() => navigate(isPlaygroundDiscussion ? '/playground/community' : '/')}>Cancel</button>
           <button type="submit" className="btn-post"
             disabled={submitting || isOver}>
-            {submitting ? 'Posting…' : 'Post Discussion'}
+            {scheduling ? (submitting ? 'Scheduling…' : 'Schedule Post') : (submitting ? 'Posting…' : 'Post Discussion')}
           </button>
         </div>
       </form>
+      <ScheduledPosts watchScheduledPosts={watchScheduledPosts} cancelScheduledPost={cancelScheduledPost} />
     </div>
   );
 }

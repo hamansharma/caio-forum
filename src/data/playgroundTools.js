@@ -1,6 +1,12 @@
+import { DATASETS } from './dataAtlas';
+
+// "New" badges end on their own: a launch carries `newUntil` (YYYY-MM-DD, exclusive).
+export const isNewUntil = (newUntil, now = new Date()) => Boolean(newUntil) && now < new Date(`${newUntil}T00:00:00`);
+
 // The AI Playground tools promoted on feed pages (PlaygroundShowcase). Order is
-// the order shown; `isNew` puts a "New" badge on the most recent launch.
-export const PLAYGROUND_TOOLS = [
+// the order shown; `isNew` puts a "New" badge on recent launches. Data Atlas is
+// new whenever one of its datasets is (see DATASETS in dataAtlas.js).
+const TOOLS = [
   {
     id: 'time-capsule',
     name: 'AI Time Capsule',
@@ -8,7 +14,7 @@ export const PLAYGROUND_TOOLS = [
     blurb: 'Put your AI calls on the record',
     pitch: 'Put your AI predictions on the record. When the year ends, AI reviews who saw it coming.',
     cta: 'Make your call',
-    isNew: true,
+    newUntil: '2027-01-01',
   },
   {
     id: 'compass',
@@ -49,6 +55,7 @@ export const PLAYGROUND_TOOLS = [
     blurb: 'Explore public datasets',
     pitch: 'Explore public datasets on interactive maps, with every figure traced to its source.',
     cta: 'Explore datasets',
+    newUntil: DATASETS.map(dataset => dataset.newUntil).filter(Boolean).sort().at(-1),
   },
   {
     id: 'health',
@@ -59,3 +66,6 @@ export const PLAYGROUND_TOOLS = [
     cta: 'Open health analytics',
   },
 ];
+
+export const PLAYGROUND_TOOLS = TOOLS.map(tool => ({ ...tool, isNew: isNewUntil(tool.newUntil) }));
+export const toolIsNew = id => Boolean(PLAYGROUND_TOOLS.find(tool => tool.id === id)?.isNew);

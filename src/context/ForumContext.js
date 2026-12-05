@@ -3,7 +3,7 @@ import {
   collection, doc, addDoc, updateDoc, onSnapshot,
   query, orderBy, serverTimestamp, increment, getDoc, setDoc,
   getDocs, deleteDoc, runTransaction, where, limit, arrayUnion,
-  getDocFromServer, getDocsFromServer,
+  getDocFromServer, getDocsFromServer, Timestamp,
 } from 'firebase/firestore';
 
 import {
@@ -322,6 +322,31 @@ export function ForumProvider({ children }) {
     return postPath({ slug });
   };
 
+  // A post to publish later: kept in scheduledPosts (only its author can see it)
+  // until scripts/publish-scheduled-posts.mjs moves it into posts, every 15 minutes.
+  const schedulePost = async (postData, publishAt) => {
+    requireVerifiedEmail();
+    await addDoc(collection(db, 'scheduledPosts'), {
+      ...postData,
+      author: user?.username || 'anonymous',
+      authorUid: user.uid,
+      authorFullName: user?.fullName || '',
+      publishAt: Timestamp.fromDate(publishAt),
+      scheduledAt: serverTimestamp(),
+    });
+  };
+
+  // The signed-in member's scheduled posts, soonest first.
+  const watchScheduledPosts = useCallback(onChange => {
+    if (!user?.uid) { onChange([]); return () => {}; }
+    return onSnapshot(query(collection(db, 'scheduledPosts'), where('authorUid', '==', user.uid)),
+      snapshot => onChange(snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => a.publishAt.toMillis() - b.publishAt.toMillis())),
+      error => console.error('Scheduled posts failed to load:', error.message));
+  }, [user?.uid]);
+
+  const cancelScheduledPost = id => deleteDoc(doc(db, 'scheduledPosts', id));
+
   const votePost = async (postId, dir) => {
     if (!user?.emailVerified) return;
     const prev = votedPosts[postId] || 0;
@@ -447,7 +472,7 @@ const updateAlias = async (newAlias, useAlias) => {
     <ForumContext.Provider value={{
       user, login, logout, signup, googleSignIn, posts, loading, authLoading,
       requestPosts, watchPost,
-      addPost, votePost, addComment, voteComment, votedPosts, votedComments,
+      addPost, schedulePost, watchScheduledPosts, cancelScheduledPost, votePost, addComment, voteComment, votedPosts, votedComments,
       editPost, deletePost, editComment, deleteComment,
       updateAlias, updatePassword, sendPasswordReset, deleteAccount,
       resendVerificationEmail, refreshEmailVerified

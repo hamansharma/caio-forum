@@ -9,6 +9,7 @@ import ProjectRequestModal from '../components/ProjectRequestModal';
 import usePageMeta from '../hooks/usePageMeta';
 import { PAGE_META } from '../data/pageMeta';
 import './Playground.css';
+import { toolIsNew } from '../data/playgroundTools';
 
 export default function Playground() {
   usePageMeta(PAGE_META.playground.title, PAGE_META.playground.description, { canonicalPath: PAGE_META.playground.path });
@@ -124,7 +125,7 @@ export default function Playground() {
         <article className="playground-card data-card">
           <div className="playground-icon data"><Database size={22} /></div>
           <div className="playground-card-copy">
-            <div className="playground-label">Open data</div>
+            <div className="playground-label">{toolIsNew('data-atlas') ? 'New dataset · Open data' : 'Open data'}</div>
             <h2>Data Atlas</h2>
             <p>Explore public datasets through interactive maps and charts, with every figure traceable to its source. New datasets are added over time.</p>
           </div>
@@ -137,7 +138,7 @@ export default function Playground() {
         <article className="playground-card capsule-card-entry">
           <div className="playground-icon capsule"><Hourglass size={22} /></div>
           <div className="playground-card-copy">
-            <div className="playground-label">New · Community forecast</div>
+            <div className="playground-label">{toolIsNew('time-capsule') ? 'New · Community forecast' : 'Community forecast'}</div>
             <h2>AI Time Capsule</h2>
             <p>Put your AI predictions on the record. Pick a year from 2027 to 2040 and claim a pixel on its canvas; when that year ends, AI reviews who saw it coming and members weigh in.</p>
           </div>

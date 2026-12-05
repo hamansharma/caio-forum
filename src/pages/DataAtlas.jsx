@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, BarChart3, Database, Map } from 'lucide-react';
 import usePageMeta from '../hooks/usePageMeta';
 import { PAGE_META } from '../data/pageMeta';
 import { DATASETS, dataAtlasPath } from '../data/dataAtlas';
+import { isNewUntil } from '../data/playgroundTools';
 import './Playground.css';
 import './DataAtlas.css';
 
@@ -27,7 +28,7 @@ export default function DataAtlas() {
           <article key={dataset.id} className="playground-card data-atlas-card">
             <div className="playground-icon data-atlas-icon">{dataset.kind === 'Interactive map' ? <Map size={22} /> : <BarChart3 size={22} />}</div>
             <div className="playground-card-copy">
-              <div className="playground-label">{dataset.kind}</div>
+              <div className="playground-label">{isNewUntil(dataset.newUntil) ? `New · ${dataset.kind}` : dataset.kind}</div>
               <h2>{dataset.title}</h2>
               <p>{dataset.summary}</p>
               <ul className="data-atlas-tags">{dataset.highlights.map(item => <li key={item}>{item}</li>)}</ul>
